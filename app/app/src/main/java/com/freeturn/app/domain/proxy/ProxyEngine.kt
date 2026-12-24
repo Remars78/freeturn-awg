@@ -5,8 +5,11 @@ import com.freeturn.core.mobile.Mobile
 import com.freeturn.core.mobile.Protector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,6 +66,7 @@ class ProxyEngine(
     // JNI держит ссылки только со стороны Go - без своих полей GC заберёт объекты.
     private val sink = CoreEventSink()
     private var protector: Protector? = null
+    private var directPollJob: Job? = null
 
     // Заявки: последняя выданная и последняя отменённая.
     private val issued = AtomicLong(0)
@@ -237,7 +241,60 @@ class ProxyEngine(
             throw e
         }
         store.setTunnelUp(true)
+        store.setPhase(session, ProxyPhase.Connecting, 1, 1)
+        log.add("Direct AWG: туннель поднят, ожидание handshake…")
+        startDirectPoll(session)
         true
+    }
+
+    private fun startDirectPoll(session: Long) {
+        directPollJob?.cancel()
+        directPollJob = scope.launch {
+            var lastPhase: ProxyPhase? = null
+            var warnedNoHandshake = false
+            val startedAt = System.currentTimeMillis()
+            while (isActive && running == session) {
+                delay(1_000L)
+                if (!isActive || running != session) break
+                val snap = try {
+                    Mobile.getState()
+                } catch (_: Throwable) {
+                    null
+                } ?: continue
+                val phase = snap.state.toPhase()
+                if (phase == ProxyPhase.Idle) continue
+                store.setPhase(
+                    session,
+                    phase,
+                    snap.streams.toInt(),
+                    snap.total.toInt(),
+                    snap.errMsg.orEmpty()
+                )
+                if (phase != lastPhase) {
+                    lastPhase = phase
+                    when (phase) {
+                        ProxyPhase.Connected -> {
+                            warnedNoHandshake = false
+                            log.add("Direct AWG: handshake получен (rx=${snap.rxTotal} B, tx=${snap.txTotal} B)")
+                        }
+                        ProxyPhase.Error -> {
+                            log.add("Direct AWG ошибка: ${snap.errMsg}", LogLevel.Error)
+                        }
+                        else -> Unit
+                    }
+                } else if (
+                    !warnedNoHandshake &&
+                    phase == ProxyPhase.Connecting &&
+                    System.currentTimeMillis() - startedAt >= 10_000L
+                ) {
+                    warnedNoHandshake = true
+                    log.add(
+                        "Direct AWG: нет ответа handshake 10с (rx=${snap.rxTotal} B, tx=${snap.txTotal} B) — проверь endpoint, ключи и сеть",
+                        LogLevel.Warning
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -277,6 +334,8 @@ class ProxyEngine(
 
     private suspend fun stopLocked() {
         running = 0L
+        directPollJob?.cancel()
+        directPollJob = null
         withContext(Dispatchers.IO + NonCancellable) {
             // Отписка раньше остановки - ядро гаснет не мгновенно.
             Mobile.setEventSink(null)

@@ -327,6 +327,8 @@ class ProxyService : VpnService() {
         if (!isCurrent(session)) return
 
         val mtu = com.freeturn.app.domain.awg.EndpointResolver.extractMtu(resolvedConfig, profile.mtu)
+        val resolvedEndpoint = com.freeturn.app.domain.awg.EndpointResolver.extractEndpoint(resolvedConfig)
+        log.add("Direct AWG: endpoint=$resolvedEndpoint mtu=$mtu")
         val activeServer = prefs.activeServerFlow.first()
         val splitCfg = prefs.effectiveClient(activeServer).copy(
             wireGuardConfig = resolvedConfig,

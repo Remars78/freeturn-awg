@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/samosvalishe/free-turn-proxy/internal/config"
 	"github.com/samosvalishe/free-turn-proxy/internal/logx"
 	"github.com/samosvalishe/free-turn-proxy/internal/netconn"
+	"github.com/samosvalishe/free-turn-proxy/internal/safego"
 	"github.com/samosvalishe/free-turn-proxy/internal/tunnel"
 	"github.com/samosvalishe/free-turn-proxy/internal/tunnel/awg"
 	"github.com/samosvalishe/free-turn-proxy/internal/tunnel/bind"
@@ -258,16 +260,58 @@ func StartDirectTunnelWithRouting(wgText string, mtu int, tunFD int, routingJSON
 		return fmt.Errorf("start direct tunnel: %w", err)
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
-	close(done)
-	current.Store(&live{
-		cancel: func() {},
+	l := &live{
+		cancel: cancel,
 		done:   done,
 		tunnel: &tunnelParts{backend: backend},
-	})
+	}
+	current.Store(l)
 	finishing.Store(nil)
 	lastStop.Store(nil)
+
+	if s := currentSink(); s != nil {
+		s.OnState(StateConnecting, 1, 1, "")
+	}
+	go func() {
+		defer close(done)
+		_ = safego.Run(coreLog(), func() { monitorDirect(ctx, l) })
+	}()
 	return nil
+}
+
+const directPollInterval = time.Second
+
+func monitorDirect(ctx context.Context, l *live) {
+	ticker := time.NewTicker(directPollInterval)
+	defer ticker.Stop()
+
+	lastState := StateConnecting
+	warnedNoHandshake := false
+	startedAt := time.Now()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if current.Load() != l {
+				return
+			}
+			snap := directSnapshot(l)
+			if snap.State != lastState {
+				lastState = snap.State
+				coreLog().Infof("tunnel: direct state -> %s (rx=%d tx=%d)", snap.State, snap.RxTotal, snap.TxTotal)
+				if s := currentSink(); s != nil {
+					s.OnState(snap.State, snap.Streams, snap.Total, snap.ErrMsg)
+				}
+			} else if !warnedNoHandshake && snap.State == StateConnecting && time.Since(startedAt) >= 10*time.Second {
+				warnedNoHandshake = true
+				coreLog().Warnf("tunnel: no handshake after 10s (rx=%d tx=%d)", snap.RxTotal, snap.TxTotal)
+			}
+		}
+	}
 }
 
 func directConfig(wgText string, mtu int) (*tunnel.Config, error) {

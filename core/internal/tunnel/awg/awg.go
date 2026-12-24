@@ -139,9 +139,11 @@ func (b *Backend) protectBind(dev *device.Device) {
 		return
 	}
 	protected := 0
+	var v4ok, v6ok bool
 	if fd, err := peek.PeekLookAtSocketFd4(); err == nil {
 		if b.deps.Protect(fd) {
 			protected++
+			v4ok = true
 		} else {
 			b.deps.Log.Warnf("tunnel: failed to protect ipv4 socket fd=%d", fd)
 		}
@@ -149,12 +151,15 @@ func (b *Backend) protectBind(dev *device.Device) {
 	if fd, err := peek.PeekLookAtSocketFd6(); err == nil {
 		if b.deps.Protect(fd) {
 			protected++
+			v6ok = true
 		} else {
 			b.deps.Log.Warnf("tunnel: failed to protect ipv6 socket fd=%d", fd)
 		}
 	}
 	if protected == 0 {
 		b.deps.Log.Warnf("tunnel: no bind socket protected")
+	} else {
+		b.deps.Log.Infof("tunnel: protected %d bind socket(s) (v4=%v v6=%v)", protected, v4ok, v6ok)
 	}
 }
 
@@ -221,7 +226,21 @@ func parseStats(uapi string) tunnel.Stats {
 
 func (b *Backend) logger() *device.Logger {
 	return &device.Logger{
-		Verbosef: b.deps.Log.Debugf,
-		Errorf:   b.deps.Log.Errorf,
+		Verbosef: func(format string, args ...any) {
+			msg := fmt.Sprintf(format, args...)
+			low := strings.ToLower(msg)
+			if strings.Contains(low, "handshake") ||
+				strings.Contains(low, "keypair") ||
+				strings.Contains(low, "failed") ||
+				strings.Contains(low, "invalid") ||
+				strings.Contains(low, "error") ||
+				strings.Contains(low, "keepalive") ||
+				strings.Contains(low, "peer(") {
+				b.deps.Log.Infof("awg: %s", msg)
+				return
+			}
+			b.deps.Log.Debugf("%s", msg)
+		},
+		Errorf: b.deps.Log.Errorf,
 	}
 }

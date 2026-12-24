@@ -127,11 +127,15 @@ jobs:
       - name: Run Android unit tests
         if: ${{ inputs.skip_tests != true }}
         working-directory: app
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest
 
       - name: Build Debug & Release APKs
         working-directory: app
-        run: ./gradlew --no-daemon assembleDebug assembleRelease
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug assembleRelease
 
       - name: Collect APKs
         run: |

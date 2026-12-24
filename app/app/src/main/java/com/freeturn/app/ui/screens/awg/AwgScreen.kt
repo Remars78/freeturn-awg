@@ -294,75 +294,84 @@ fun AwgScreen(
                             else MaterialTheme.colorScheme.surfaceContainerLow
                         )
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(Spacing.md),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = Spacing.md, vertical = Spacing.sm)
                         ) {
-                            RadioButton(
-                                selected = selected,
-                                onClick = { awgViewModel.selectProfile(profile.id) }
-                            )
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = Spacing.xs)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                                RadioButton(
+                                    selected = selected,
+                                    onClick = { awgViewModel.selectProfile(profile.id) }
+                                )
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = Spacing.xs)
                                 ) {
-                                    Text(
-                                        text = profile.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false)
-                                    )
-                                    SuggestionChip(
-                                        onClick = { awgViewModel.selectProfile(profile.id) },
-                                        label = { Text(badge, style = MaterialTheme.typography.labelSmall) }
-                                    )
-                                }
-                                if (profile.endpointHint.isNotBlank()) {
-                                    Text(
-                                        text = profile.endpointHint,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                                    ) {
+                                        Text(
+                                            text = profile.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        SuggestionChip(
+                                            onClick = { awgViewModel.selectProfile(profile.id) },
+                                            label = { Text(badge, style = MaterialTheme.typography.labelSmall) }
+                                        )
+                                    }
+                                    if (profile.endpointHint.isNotBlank()) {
+                                        Text(
+                                            text = profile.endpointHint,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
-                            IconButton(
-                                onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText(profile.name, profile.configText))
-                                    Toast.makeText(context, R.string.awg_copied, Toast.LENGTH_SHORT).show()
-                                }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
                             ) {
-                                Icon(
-                                    painterResource(R.drawable.content_copy_24px),
-                                    contentDescription = stringResource(R.string.copy)
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    editingProfile = profile
-                                    showEditor = true
+                                IconButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText(profile.name, profile.configText))
+                                        Toast.makeText(context, R.string.awg_copied, Toast.LENGTH_SHORT).show()
+                                    }
+                                ) {
+                                    Icon(
+                                        painterResource(R.drawable.content_copy_24px),
+                                        contentDescription = stringResource(R.string.copy)
+                                    )
                                 }
-                            ) {
-                                Icon(
-                                    painterResource(R.drawable.edit_24px),
-                                    contentDescription = stringResource(R.string.awg_edit)
-                                )
-                            }
-                            IconButton(onClick = { awgViewModel.deleteProfile(profile.id) }) {
-                                Icon(
-                                    painterResource(R.drawable.delete_24px),
-                                    contentDescription = stringResource(R.string.awg_delete)
-                                )
+                                IconButton(
+                                    onClick = {
+                                        editingProfile = profile
+                                        showEditor = true
+                                    }
+                                ) {
+                                    Icon(
+                                        painterResource(R.drawable.edit_24px),
+                                        contentDescription = stringResource(R.string.awg_edit)
+                                    )
+                                }
+                                IconButton(onClick = { awgViewModel.deleteProfile(profile.id) }) {
+                                    Icon(
+                                        painterResource(R.drawable.delete_24px),
+                                        contentDescription = stringResource(R.string.awg_delete)
+                                    )
+                                }
                             }
                         }
                     }

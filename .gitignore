@@ -1,0 +1,27 @@
+# Local build outputs
+app/app/libs/*.aar
+app/app/libs/.aar-version
+app/app/libs/install.sh
+app/libs/*.aar
+app/libs/.aar-version
+app/libs/install.sh
+app/.gradle/
+app/build/
+app/app/build/
+app/local.properties
+app/keystore.properties
+app/*.jks
+app/*.keystore
+core/build/
+core/dist/
+*.apk
+*.aab
+*.orig
+*.rej
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

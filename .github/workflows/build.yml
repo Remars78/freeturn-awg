@@ -144,11 +144,25 @@ jobs:
           cp app/app/build/outputs/apk/release/*.apk artifacts/
           ls -lh artifacts/
 
-      - name: Upload APK artifacts
+      - name: Upload Debug x86_64 APK (for emulator)
         uses: actions/upload-artifact@v4
         with:
-          name: freeturn-awg-apks
-          path: artifacts/*.apk
+          name: freeturn-awg-debug-x86_64
+          path: artifacts/*x86_64-debug.apk
+          retention-days: 14
+
+      - name: Upload Debug ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: freeturn-awg-debug-arm64
+          path: artifacts/*arm64-v8a-debug.apk
+          retention-days: 14
+
+      - name: Upload Release APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: freeturn-awg-release-apks
+          path: artifacts/*-release*.apk
           retention-days: 14
 
       - name: Create GitHub Release on tag

@@ -38,6 +38,7 @@ object EndpointResolver {
         val commentIdx = rawLine.indexOf('#')
         val codePart = if (commentIdx >= 0) rawLine.substring(0, commentIdx) else rawLine
         val commentPart = if (commentIdx >= 0) rawLine.substring(commentIdx) else ""
+        val trailingWs = codePart.takeLastWhile { it.isWhitespace() }
         val match = endpointLine.matchEntire(codePart) ?: return@joinToString rawLine
 
         val prefix = match.groupValues[1]
@@ -52,7 +53,7 @@ object EndpointResolver {
             ?: return@joinToString rawLine
         val ipText = picked.hostAddress ?: return@joinToString rawLine
         val formattedHost = if (':' in ipText) "[$ipText]" else ipText
-        "$prefix$formattedHost:$port$commentPart"
+        "$prefix$formattedHost:$port$trailingWs$commentPart"
     }
 
     internal fun splitHostPort(endpoint: String): Pair<String, String>? {
